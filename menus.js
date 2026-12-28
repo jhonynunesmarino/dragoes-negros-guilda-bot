@@ -16,12 +16,14 @@ export function menuTexto(type='principal',prefixes=['!','#']){
  return '🐉 *DRAGÕES NEGROS — '+(titulos[type]||titulos.principal)+'*\n━━━━━━━━━━━━━━━━━━\n'+rows.map((x,i)=>(i+1)+'. *'+x[1].replace(/!(?=[a-z])/g,label)+'* — '+x[2].replace(/!(?=[a-z])/g,label)).join('\n')+'\n━━━━━━━━━━━━━━━━━━\nResponda somente com o *número* da opção.\nDigite '+label+'menu para voltar à central.';
 }
 export function menuInterativo(type='principal',prefixes=['!','#']){
- const rows=menuOpcoes(type).map(([id,label,description])=>({header:'',title:label,description,id:'!'+id}));
+ const prefix=prefixes[0]||'!';
+ const rows=menuOpcoes(type).map(([id,label,description])=>({header:'',title:label,description,id:prefix+id}));
  const buttons=[{text:'📋 Abrir menus',sections:[{title:titulos[type]||titulos.principal,rows}]}];
- if(type!=='principal')buttons.push({text:'⬅️ Voltar',id:'!menu'});
- if(type==='adm')buttons.push({text:'Mais ADM',id:'!admmenu2'});
- if(type==='adm2')buttons.push({text:'ADM anterior',id:'!admmenu'});
- return {text:'🐉 *DRAGÕES NEGROS*\n'+(titulos[type]||titulos.principal)+'\nEscolha uma opção abaixo:',footer:'Dragões Negros • Guilda Free Fire',buttons};
+ if(type==='principal'){buttons.push({text:'🎮 Free Fire',id:prefix+'ffmenu'},{text:'🏆 Ranking',id:prefix+'rankingmenu'});}
+ else buttons.push({text:'⬅️ Voltar',id:prefix+'menu'});
+ if(type==='adm')buttons.push({text:'Mais ADM',id:prefix+'admmenu2'});
+ if(type==='adm2')buttons.push({text:'ADM anterior',id:prefix+'admmenu'});
+ return {text:menuTexto(type,prefixes),footer:'Dragões Negros • Guilda Free Fire',buttons};
 }
 export function tipoPorComando(command){return rotas[command]||null;}
 export {extrairSelecao} from './interactive.js';
