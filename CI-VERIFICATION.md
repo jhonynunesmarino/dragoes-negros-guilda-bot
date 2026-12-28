@@ -1,1 +1,1 @@
-CI verification trigger. Automated test suite is defined in .github/workflows/ci.yml.
+Temporary verification note for the first green CI run after isolating the mocked API error case from the cached UID.\n
