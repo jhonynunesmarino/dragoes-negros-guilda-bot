@@ -1,45 +1,60 @@
 import {grupo,salvar} from './db.js';
-import {menuInterativo,menuTexto,extrairSelecao} from './menus.js';
+import {menuTexto,menuOpcoes,extrairSelecao} from './menus.js';
 import {criarConsultor,formatarPerfilFF} from './consulta.js';
 const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
+const parsePrefixes=value=>[...new Set(String(value==null||String(value).trim()===''?'!,#':value).split(',').map(x=>x.trim()).filter(x=>x&&!/\s/.test(x)))];
+const parseCommand=(text,prefixes)=>{const prefix=prefixes.find(x=>text.startsWith(x));if(!prefix)return null;const body=text.slice(prefix.length).trim();return body?{prefix,body}:null;};
 const ADM=['pontosadm','settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
 const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
 const num=x=>String(x||'').split('@')[0].split(':')[0], tag=x=>'@'+num(x);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 function textOf(m){return extrairSelecao(m)||m.message?.ephemeralMessage?.message?.conversation||m.message?.conversation||m.message?.extendedTextMessage?.text||m.message?.imageMessage?.caption||'';}
 function find(meta,...ids){const ns=ids.filter(Boolean).map(num);return meta.participants.find(p=>[p.id,p.lid,p.phoneNumber].filter(Boolean).some(x=>ns.includes(num(x))));}
-export function criarTratador({consultar=criarConsultor(),cooldownMs=1200}={}){
- const last=new Map();
+export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTtlMs=120000,now=()=>Date.now(),prefixes=parsePrefixes(process.env.BOT_PREFIXES)}={}){
+ const last=new Map(),pendingMenus=new Map();
  return async(sock,m)=>{
   const chat=m.key?.remoteJid,txt=textOf(m).trim();if(!chat||!txt)return;
-  const send=(text,mentions=[])=>sock.sendMessage(chat,{text,mentions},{quoted:m});
-  const menu=async(type)=>{try{return await sock.sendMessage(chat,menuInterativo(type),{quoted:m});}catch{return send(menuTexto(type));}};
-  if(!chat.endsWith('@g.us')){if(txt==='!ping')await send('🏓 Online!');else if(txt==='!menu')await send('Adicione-me ao grupo da guilda e digite !menu.');return;}
-  const g=grupo(chat),isCmd=txt.startsWith('!');if(!isCmd&&!(g.antilink&&LINK.test(txt)))return;
+  const prefixLabel=prefixes.join('/');
+  const send=(text,mentions=[])=>sock.sendMessage(chat,{text:typeof text==='string'?text.replace(/!(?=[a-z])/g,prefixLabel):text,mentions},{quoted:m});
+  const initialCommand=parseCommand(txt,prefixes);
+  if(!chat.endsWith('@g.us')){if(initialCommand?.body==='ping')await send('🏓 Online!');else if(initialCommand?.body==='menu')await send('Adicione-me ao grupo da guilda e digite '+prefixLabel+'menu.');return;}
+  const g=grupo(chat),isCmd=!!initialCommand;if(!isCmd&&!(g.antilink&&LINK.test(txt))&&!/^\d+$/.test(txt))return;
   const meta=await sock.groupMetadata(chat),author=m.key.fromMe?sock.user.id:m.key.participant;
   const p=find(meta,author,m.key.participantAlt),me=find(meta,sock.user.id,sock.user.lid),authorId=p?.id||author;
   const isAdm=m.key.fromMe||!!p?.admin,botAdm=!!me?.admin;
+  const menuKey=chat+':'+num(authorId);
+  const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});return send(menuTexto(type,prefixes));};
   async function warn(id){const k=num(id);g.avisos[k]=(g.avisos[k]||0)+1;const n=g.avisos[k];if(n>=MAX&&botAdm){await sock.groupParticipantsUpdate(chat,[id],'remove');delete g.avisos[k];salvar();return send('🚫 '+tag(id)+' removido após 3 advertências.',[id]);}salvar();return send('⚠️ '+tag(id)+' advertência '+n+'/'+MAX,[id]);}
   if(g.antilink&&!isAdm&&LINK.test(txt)){if(!botAdm)return;await sock.sendMessage(chat,{delete:m.key});return warn(authorId);}
-  if(!isCmd)return;
-  const [raw,...args]=txt.slice(1).split(/\s+/),cmd=raw.toLowerCase(),rest=txt.slice(raw.length+1).trim();
+  let parsedCommand=initialCommand,fromMenu=false;
+  if(/^\d+$/.test(txt)){
+   const pending=pendingMenus.get(menuKey);
+   if(!pending)return send('ℹ️ Não há menu ativo para você. Digite !menu para abrir as opções.');
+   if(pending.expiresAt<=now()){pendingMenus.delete(menuKey);return send('⌛ Seu menu expirou. Digite !menu para abrir novamente.');}
+   const option=menuOpcoes(pending.type)[Number(txt)-1];
+   if(!option)return send('❌ Opção inválida. Responda com um dos números exibidos ou digite !menu.');
+   if(pending.type==='principal'){const next=({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[option[0]];return menu(next);}
+   pendingMenus.delete(menuKey);parsedCommand={prefix:prefixes[0],body:option[0]};fromMenu=true;
+  }
+  if(!parsedCommand)return;
+  const [raw,...args]=parsedCommand.body.split(/\s+/),cmd=raw.toLowerCase(),rest=parsedCommand.body.slice(raw.length).trim();
   const ctx=m.message?.extendedTextMessage?.contextInfo||m.message?.ephemeralMessage?.message?.extendedTextMessage?.contextInfo;
   const mentions=ctx?.mentionedJid||[],target=find(meta,mentions[0])?.id;
-  const command=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
-  const key=chat+':'+num(authorId),now=Date.now(),prev=last.get(key)||0;
-  if(cooldownMs&&now-prev<cooldownMs&&command!=='ping')return send('⏳ Aguarde um instante antes de outro comando.');
-  last.set(key,now);
-  if(ADM.includes(command)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
-  if(BOTADM.includes(command)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
-  if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(command)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
-  if(['ban','rebaixar','adv'].includes(command)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
-  switch(command){
+  const commandName=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
+  const key=chat+':'+num(authorId),timestamp=now(),prev=last.get(key)||0;
+  if(!fromMenu&&cooldownMs&&timestamp-prev<cooldownMs&&commandName!=='ping')return send('⏳ Aguarde um instante antes de outro comando.');
+  last.set(key,timestamp);
+  if(ADM.includes(commandName)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
+  if(BOTADM.includes(commandName)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
+  if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(commandName)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
+  if(['ban','rebaixar','adv'].includes(commandName)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
+  switch(commandName){
    case 'menu':return menu('principal');
-   case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[command]);
+   case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[commandName]);
    case 'ping':return send('🏓 Dragões Negros online!');
    case 'reg':{const [uid,...nick]=args;if(!/^\d{5,15}$/.test(uid||'')||!nick.length)return send('Use !reg UID NICK');g.jogadores[num(authorId)]={jid:authorId,id:uid,nick:nick.join(' ').slice(0,30)};salvar();return send('✅ Cadastro salvo!');}
-   case 'perfil':{const who=target||authorId,j=g.jogadores[num(who)];if(!j)return send('Sem cadastro. Use !reg UID NICK');return send('🎮 *'+j.nick+'*\n🆔 '+j.id+'\n⭐ '+(g.pontos[num(who)]?.total||0)+' pontos\n⚠️ '+(g.avisos[num(who)]||0)+'/'+MAX+' advertências');}
-   case 'consultar':{const uid=args[0]||g.jogadores[num(authorId)]?.id;if(!uid)return send('Use !consultar UID ou cadastre-se com !reg.');const r=await consultar(uid,num(authorId));return send(r.ok?formatarPerfilFF(r.data):'⚠️ '+r.error);}
+   case 'perfil':{const who=target||authorId,j=g.jogadores[num(who)];if(!j)return send('Sem cadastro. Use !reg UID NICK');await send('🔎 Consultando perfil Free Fire de '+j.nick+'...');const r=await consultar(j.id,num(authorId));if(!r.ok)return send('⚠️ '+r.error);return send(formatarPerfilFF(r.data)+'\n\n⭐ Pontos da guilda: '+(g.pontos[num(who)]?.total||0)+'\n⚠️ Advertências: '+(g.avisos[num(who)]||0)+'/'+MAX);}
+   case 'consultar':{const uid=args[0]||g.jogadores[num(authorId)]?.id;if(!uid)return send('Use !consultar UID ou cadastre-se com !reg.');await send('🔎 Consultando UID '+uid+'... (a primeira consulta pode demorar por inicialização do servidor)');const r=await consultar(uid,num(authorId));return send(r.ok?formatarPerfilFF(r.data):'⚠️ '+r.error);}
    case 'membros':{const a=Object.values(g.jogadores);return send(a.length?'👥 *MEMBROS*\n'+a.map((x,i)=>(i+1)+'. '+x.nick+' — '+x.id).join('\n'):'Ninguém cadastrado.');}
    case 'sala':return send(g.sala?'🔑 *SALA*\nID: '+g.sala.id+'\nSenha: '+g.sala.senha:'Nenhuma sala aberta.');
    case 'setsala':if(args.length<2)return send('Use !setsala ID SENHA');g.sala={id:args[0],senha:args[1]};salvar();return send('🔥 Sala aberta. ID '+args[0]+' / Senha '+args[1]);

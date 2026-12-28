@@ -1,19 +1,35 @@
 # 🐉 Dragões Negros — Bot da Guilda Free Fire
 
-Bot WhatsApp dedicado exclusivamente à guilda Dragões Negros. Evolui a base Baileys v1.0.0 fornecida pela dona, preservando pareamento, prefixo `!` e banco JSON local. Projeto independente do Tiger Bot.
+Bot WhatsApp dedicado exclusivamente à guilda Dragões Negros. Projeto independente do Tiger Bot, com Baileys, prefixos `!` e `#` configuráveis e banco JSON local.
 
 ## Funções e comandos
 
+Todos os comandos aceitam os dois prefixos por padrão: `!comando` ou `#comando`.
+
 - **Free Fire:** `!reg UID NICK`, `!perfil`, `!membros`, `!sala`, `!consultar UID`.
 - **Treino:** `!settreino texto` (ADM), `!treino`, `!vou`, `!naovou`, `!lista`, `!squad`.
-- **X1:** `!x1 @pessoa`, `!fila` (alternar entrada/saída), `!rankingx1`; ADM registra com `!resultado @vencedor @perdedor`.
+- **X1:** `!x1 @pessoa`, `!fila`, `!rankingx1`; ADM registra com `!resultado @vencedor @perdedor`.
 - **Ranking:** `!ranking`, `!pontos`, `!honras`, `!metas`.
-- **Grupo:** `!regras`, `!recrutar`, `!ping`, `!fig` (responde com o lema da guilda em texto; envio de arquivo de figurinha ainda não incluído).
+- **Grupo:** `!regras`, `!recrutar`, `!ping`, `!fig`.
 - **ADM:** `!setsala ID SENHA`, `!fimsala`, `!pontos @pessoa VALOR`, `!marcar texto`, `!sorteio prêmio`, `!adv @pessoa`, `!tiraradv @pessoa`, `!ban @pessoa`, `!promover @pessoa`, `!rebaixar @pessoa`, `!abrir`, `!fechar`, `!link`, `!antilink on/off`, `!bemvindo on/off`, `!setregras texto`, `!setrecrutar texto`, `!sethonra nome descrição`, `!setmeta texto`.
 
-O menu principal abre seis listas por área. A seleção de item retorna o comando correspondente; se o cliente não suportar listas, use os comandos de texto. Permissões são verificadas pela metadata real do grupo; ações de moderação também exigem que o bot seja ADM. Há cooldown de comandos e anti-link configurável.
+Substitua qualquer `!` por `#` nos exemplos acima: ambos funcionam.
 
-## Termux
+### Menu compatível com WhatsApp real
+
+`!menu` ou `#menu` envia sempre texto numerado, sem depender de botão/lista interativa. Responda `1` a `6` para abrir uma categoria; no submenu, responda com o número da ação. A seleção é isolada por usuário e grupo e expira em 2 minutos. Número inválido, menu ausente ou expirado recebe orientação. Os menus mostram os dois prefixos nos comandos. Comandos diretos continuam funcionando.
+
+### Prefixos configuráveis
+
+No arquivo `.env`, use:
+
+```env
+BOT_PREFIXES=!,#
+```
+
+Os prefixos são separados por vírgula. O padrão é `!,#`. Para aceitar somente cerquilha, configure `BOT_PREFIXES=#`. Texto comum sem prefixo não dispara comandos; a única exceção é a resposta numérica a um menu ativo.
+
+## Instalação no Termux
 
 ```sh
 pkg update && pkg upgrade
@@ -27,22 +43,33 @@ npm test
 npm start
 ```
 
-Configure `NUMERO` com país + DDD + telefone (55...) ou deixe vazio para digitar no terminal. Escaneie/insira o código em WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone. Adicione o bot ao grupo e promova-o a ADM. Mantenha o Termux ativo; `termux-wake-lock` ajuda a evitar suspensão. Nunca compartilhe `.env`, `sessao/` ou `dados.json`. Baileys é integração não oficial e pode haver risco de restrição do WhatsApp.
+Configure `NUMERO` com DDI + DDD + telefone (55...) ou deixe vazio para informar no terminal. Pareie em WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone. Adicione o bot ao grupo e conceda ADM para ações administrativas. Não compartilhe `.env`, `sessao/` ou `dados.json`.
 
-## Consulta Free Fire API
+### Atualizar uma instalação existente no Termux
 
-A integração chama `GET /info` em `https://developers.freefirecommunity.com/api/v1`, com `uid`, `region`, cabeçalho `x-api-key` e User-Agent próprio.
+Dentro da pasta do projeto, execute:
 
-1. Crie conta na plataforma <https://developers.freefirecommunity.com/>.
-2. No painel de desenvolvedor, crie/obtenha uma API key. Plano, disponibilidade e quota dependem do provedor.
-3. Configure `FF_API_KEY`, `FF_API_BASE`, `FF_REGION=br`, `FF_TIMEOUT_MS`, `FF_CACHE_SECONDS` e `FF_COOLDOWN_SECONDS` no `.env`.
-4. O User-Agent precisa ter 10+ caracteres e não conter nomes de bibliotecas HTTP/automação ou a palavra `bot`; o exemplo usa `DragoesNegrosGuilda/1.0`.
-5. Use `!consultar UID`; sem UID, usa o cadastro `!reg`. `!perfil` mostra apenas o cadastro local.
+```sh
+git pull origin main
+npm install
+npm test
+npm start
+```
 
-A consulta nunca inventa dados: sem chave, em erro HTTP/timeout ou resposta sem perfil válido, informa indisponibilidade. Exibe nick, UID, level, likes, valores numéricos de rank BR/CS, guilda, bio/assinatura e região apenas se retornados. Não converte rank em nome de patente sem tabela oficial. Cache padrão de 90s; timeout de 8s.
+`npm install` instala/atualiza as dependências do projeto. Se o `git pull` apontar alterações locais, faça backup antes de resolver conflitos.
 
-Documentação: <https://docs.freefirecommunity.com/> e <https://developers.freefirecommunity.com/pt/docs>.
+## Consulta Free Fire — funciona sem chave
+
+Por padrão, `!consultar UID` (ou `#consultar UID`) usa a API pública gratuita AuraFFX:
+`GET https://auraffxserverinfocheckerapi.onrender.com/api/player?uid=UID`.
+Não exige `FF_API_KEY`, cadastro nem chave. O serviço pode entrar em cold start no Render; o bot aguarda até `FF_TIMEOUT_MS` (padrão 45 segundos), tenta novamente uma vez em falha transitória e informa quando o serviço está indisponível. Cache padrão de 60 segundos por UID e cooldown de 20 segundos por usuário.
+
+Se `FF_API_KEY` for preenchida, a integração passa a preferir a Free Fire Community API (`FF_API_BASE`, endpoint `/info`, cabeçalho `x-api-key` e região `FF_REGION`). A chave é opcional e não é necessária para o funcionamento padrão.
+
+Campos mapeados da resposta gratuita, inclusive dentro de `all_fields`: `nickname`, `uid`, `level`, `likes`, `br_rank`/pontos BR, `cs_rank`/pontos CS, `guild`, `bio`/assinatura, `region` e `pet`. Também são aceitos aliases comuns (`account_id`, `liked`, `rank`, `csRank`, `clanName`, etc.). Campos ausentes aparecem como `—`; patentes não são inferidas nem inventadas. `!perfil` consulta automaticamente o UID cadastrado com `!reg UID NICK`, e mantém os pontos/avisos locais no resultado.
+
+Configure apenas se desejar mudar os padrões: `FF_FREE_API_BASE`, `FF_TIMEOUT_MS`, `FF_CACHE_SECONDS`, `FF_COOLDOWN_SECONDS`. A disponibilidade, formato e política da API gratuita dependem do serviço externo.
 
 ## Testes
 
-`npm test` e `npm run check`. Os testes usam mocks e não exigem sessão WhatsApp nem chave API.
+`npm test` executa testes com mocks, sem depender de chave, rede ou sessão WhatsApp. `npm run check` valida sintaxe.
