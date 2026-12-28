@@ -38,7 +38,7 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200}={}){
    case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[command]);
    case 'ping':return send('🏓 Dragões Negros online!');
    case 'reg':{const [uid,...nick]=args;if(!/^\d{5,15}$/.test(uid||'')||!nick.length)return send('Use !reg UID NICK');g.jogadores[num(authorId)]={jid:authorId,id:uid,nick:nick.join(' ').slice(0,30)};salvar();return send('✅ Cadastro salvo!');}
-   case 'perfil':{const j=g.jogadores[num(authorId)];if(!j)return send('Sem cadastro. Use !reg UID NICK');return send('🎮 *'+j.nick+'*\n🆔 '+j.id+'\n⭐ '+(g.pontos[num(authorId)]?.total||0)+' pontos\n⚠️ '+(g.avisos[num(authorId)]||0)+'/'+MAX+' advertências');}
+   case 'perfil':{const who=target||authorId,j=g.jogadores[num(who)];if(!j)return send('Sem cadastro. Use !reg UID NICK');return send('🎮 *'+j.nick+'*\n🆔 '+j.id+'\n⭐ '+(g.pontos[num(who)]?.total||0)+' pontos\n⚠️ '+(g.avisos[num(who)]||0)+'/'+MAX+' advertências');}
    case 'consultar':{const uid=args[0]||g.jogadores[num(authorId)]?.id;if(!uid)return send('Use !consultar UID ou cadastre-se com !reg.');const r=await consultar(uid,num(authorId));return send(r.ok?formatarPerfilFF(r.data):'⚠️ '+r.error);}
    case 'membros':{const a=Object.values(g.jogadores);return send(a.length?'👥 *MEMBROS*\n'+a.map((x,i)=>(i+1)+'. '+x.nick+' — '+x.id).join('\n'):'Ninguém cadastrado.');}
    case 'sala':return send(g.sala?'🔑 *SALA*\nID: '+g.sala.id+'\nSenha: '+g.sala.senha:'Nenhuma sala aberta.');
@@ -50,9 +50,9 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200}={}){
    case 'pontosadm':{const n=Number(args.at(-1));if(!Number.isInteger(n))return send('Use !pontos @pessoa 10');const r=g.pontos[num(target)]??={jid:target,total:0};r.total+=n;salvar();return send('⭐ '+tag(target)+' agora tem '+r.total+' pontos.',[target]);}
    case 'pontos':return send('⭐ Você tem '+(g.pontos[num(authorId)]?.total||0)+' pontos.');
    case 'ranking':{const a=Object.values(g.pontos).sort((x,y)=>y.total-x.total).slice(0,10);return send(a.length?'🏆 *RANKING*\n'+a.map((x,i)=>(i+1)+'. '+tag(x.jid)+' — '+x.total).join('\n'):'Ranking vazio.');}
-   case 'honras':return send('🏅 *HONRAS*\n'+Object.entries(g.honras||{}).map(([k,v])=>k+': '+v).join('\n')||'Nenhuma honra.');
+   case 'honras':{const h=Object.entries(g.honras||{});return send(h.length?'🏅 *HONRAS*\n'+h.map(([k,v])=>k+': '+v).join('\n'):'Nenhuma honra.');}
    case 'sethonra':{const [n,...v]=args;if(!n||!v.length)return send('Use !sethonra nome descrição');g.honras[n]=v.join(' ');salvar();return send('🏅 Honra salva.');}
-   case 'metas':return send('🎯 *METAS*\n'+(g.metas||[]).join('\n')||'Nenhuma meta.');
+   case 'metas':return send(g.metas?.length?'🎯 *METAS*\n'+g.metas.join('\n'):'Nenhuma meta.');
    case 'setmeta':if(!rest)return send('Use !setmeta texto');g.metas??=[];g.metas.push(rest);salvar();return send('🎯 Meta adicionada.');
    case 'settreino':if(!rest)return send('Use !settreino texto');g.treino=rest;g.presenca=[];salvar();return send('📅 Treino: '+rest,meta.participants.map(x=>x.id));
    case 'treino':return send(g.treino||'Nenhum treino marcado.');
