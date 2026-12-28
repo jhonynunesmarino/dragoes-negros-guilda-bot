@@ -2,7 +2,7 @@ import {grupo,salvar} from './db.js';
 import {menuTexto,menuOpcoes,extrairSelecao} from './menus.js';
 import {criarConsultor,formatarPerfilFF} from './consulta.js';
 const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
-const parsePrefixes=value=>[...new Set(String(value??'!,#').split(',').map(x=>x.trim()).filter(x=>x&&!/\\s/.test(x)))];
+const parsePrefixes=value=>[...new Set(String(value??'!,#').split(',').map(x=>x.trim()).filter(x=>x&&!/\s/.test(x)))];
 const parseCommand=(text,prefixes)=>{const prefix=prefixes.find(x=>text.startsWith(x));if(!prefix)return null;const body=text.slice(prefix.length).trim();return body?{prefix,body}:null;};
 const ADM=['pontosadm','settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
 const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
@@ -26,7 +26,7 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTt
   const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});return send(menuTexto(type,prefixes));};
   async function warn(id){const k=num(id);g.avisos[k]=(g.avisos[k]||0)+1;const n=g.avisos[k];if(n>=MAX&&botAdm){await sock.groupParticipantsUpdate(chat,[id],'remove');delete g.avisos[k];salvar();return send('🚫 '+tag(id)+' removido após 3 advertências.',[id]);}salvar();return send('⚠️ '+tag(id)+' advertência '+n+'/'+MAX,[id]);}
   if(g.antilink&&!isAdm&&LINK.test(txt)){if(!botAdm)return;await sock.sendMessage(chat,{delete:m.key});return warn(authorId);}
-  let command=initialCommand,fromMenu=false;
+  let parsedCommand=initialCommand,fromMenu=false;
   if(/^\d+$/.test(txt)){
    const pending=pendingMenus.get(menuKey);
    if(!pending)return send('ℹ️ Não há menu ativo para você. Digite !menu para abrir as opções.');
@@ -34,21 +34,21 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTt
    const option=menuOpcoes(pending.type)[Number(txt)-1];
    if(!option)return send('❌ Opção inválida. Responda com um dos números exibidos ou digite !menu.');
    if(pending.type==='principal'){const next=({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[option[0]];return menu(next);}
-   pendingMenus.delete(menuKey);command={prefix:prefixes[0],body:option[0]};fromMenu=true;
+   pendingMenus.delete(menuKey);parsedCommand={prefix:prefixes[0],body:option[0]};fromMenu=true;
   }
-  if(!command)return;
-  const [raw,...args]=command.body.split(/\s+/),cmd=raw.toLowerCase(),rest=command.body.slice(raw.length).trim();
+  if(!parsedCommand)return;
+  const [raw,...args]=parsedCommand.body.split(/\s+/),cmd=raw.toLowerCase(),rest=parsedCommand.body.slice(raw.length).trim();
   const ctx=m.message?.extendedTextMessage?.contextInfo||m.message?.ephemeralMessage?.message?.extendedTextMessage?.contextInfo;
   const mentions=ctx?.mentionedJid||[],target=find(meta,mentions[0])?.id;
-  const command=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
+  const commandName=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
   const key=chat+':'+num(authorId),timestamp=now(),prev=last.get(key)||0;
-  if(!fromMenu&&cooldownMs&&timestamp-prev<cooldownMs&&command!=='ping')return send('⏳ Aguarde um instante antes de outro comando.');
+  if(!fromMenu&&cooldownMs&&timestamp-prev<cooldownMs&&commandName!=='ping')return send('⏳ Aguarde um instante antes de outro comando.');
   last.set(key,timestamp);
-  if(ADM.includes(command)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
-  if(BOTADM.includes(command)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
-  if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(command)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
+  if(ADM.includes(commandName)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
+  if(BOTADM.includes(commandName)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
+  if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(commandName)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
   if(['ban','rebaixar','adv'].includes(command)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
-  switch(command){
+  switch(commandName){
    case 'menu':return menu('principal');
    case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[command]);
    case 'ping':return send('🏓 Dragões Negros online!');
