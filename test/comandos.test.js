@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {criarTratador} from '../comandos.js';import {resetar,grupo} from '../db.js';
+function setup(admin=true){resetar();const sent=[];const sock={user:{id:'999@s.whatsapp.net'},sendMessage:async(...a)=>{sent.push(a);return{}},groupMetadata:async()=>({participants:[{id:'111@s.whatsapp.net',admin:admin?'admin':null},{id:'999@s.whatsapp.net',admin:'admin'}]}),groupParticipantsUpdate:async()=>{},groupSettingUpdate:async()=>{},groupInviteCode:async()=>'abc'};return{sock,sent,run:criarTratador({cooldownMs:0,consultar:async uid=>({ok:true,data:{basicInfo:{accountId:uid,nickname:'Teste'}}})})};}
+const msg=t=>({key:{remoteJid:'g@g.us',participant:'111@s.whatsapp.net'},message:{conversation:t}});
+test('menu envia lista interativa',async()=>{const x=setup();await x.run(x.sock,msg('!menu'));assert.equal(x.sent[0][1].sections[0].rows.length,6);});
+test('reg e perfil',async()=>{const x=setup();await x.run(x.sock,msg('!reg 123456 Dragao'));await x.run(x.sock,msg('!perfil'));assert.match(x.sent.at(-1)[1].text,/123456/);});
+test('consulta usa resposta mockada',async()=>{const x=setup();await x.run(x.sock,msg('!consultar 123456'));assert.match(x.sent.at(-1)[1].text,/Teste/);});
+test('membro comum não altera treino',async()=>{const x=setup(false);await x.run(x.sock,msg('!settreino hoje'));assert.match(x.sent.at(-1)[1].text,/Só ADM/);});
+test('presença e fila X1',async()=>{const x=setup();await x.run(x.sock,msg('!vou'));assert.equal(grupo('g@g.us').presenca.length,1);await x.run(x.sock,msg('!fila'));assert.equal(grupo('g@g.us').filaX1.length,1);});
