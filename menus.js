@@ -9,9 +9,9 @@ const menus = {
 };
 const titulos={principal:'CENTRAL DA GUILDA',ff:'FREE FIRE',treino:'TREINO',x1:'X1 / DESAFIOS',ranking:'RANKING / PONTOS',grupo:'GRUPO',adm:'ADMINISTRAÇÃO'};
 export function menuOpcoes(tipo='principal'){return menus[tipo]||menus.principal;}
-export function menuTexto(tipo='principal'){
- const rows=menuOpcoes(tipo);
- return '🐉 *DRAGÕES NEGROS — '+(titulos[tipo]||titulos.principal)+'*\n━━━━━━━━━━━━━━━━━━\n'+rows.map((x,i)=>(i+1)+'. *'+x[1]+'* — '+x[2]).join('\n')+'\n━━━━━━━━━━━━━━━━━━\nResponda somente com o *número* da opção.\nDigite !menu para voltar à central.';
+export function menuTexto(tipo='principal',prefixes=['!','#']){
+ const rows=menuOpcoes(tipo),prefixLabel=prefixes.join('/');
+ return '🐉 *DRAGÕES NEGROS — '+(titulos[tipo]||titulos.principal)+'*\n━━━━━━━━━━━━━━━━━━\n'+rows.map((x,i)=>(i+1)+'. *'+x[1]+'* — '+x[2].replace(/!(?=[a-z])/g,prefixLabel)).join('\n').replace(/!(?=[a-z])/g,prefixLabel)+'\n━━━━━━━━━━━━━━━━━━\nResponda somente com o *número* da opção.\nDigite '+prefixLabel+'menu para voltar à central.';
 }
 export function menuInterativo(tipo='principal'){return {text:menuTexto(tipo)};}
 export function extrairSelecao(m){const x=m?.message||{};return x.listResponseMessage?.singleSelectReply?.selectedRowId||x.buttonsResponseMessage?.selectedButtonId||x.templateButtonReplyMessage?.selectedId||'';}
