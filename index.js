@@ -1,5 +1,5 @@
 import readline from 'node:readline/promises';
-import makeWASocket,{useMultiFileAuthState,DisconnectReason,fetchLatestBaileysVersion,makeCacheableSignalKeyStore} from '@itsliaaa/baileys';
+import makeWASocket,{useMultiFileAuthState,DisconnectReason,fetchLatestBaileysVersion} from '@itsliaaa/baileys';
 import pino from 'pino';
 import {tratar,entrada} from './comandos.js';
 const authDir=new URL('./sessao',import.meta.url).pathname;
@@ -8,7 +8,7 @@ async function askNumber(){const rl=readline.createInterface({input:process.stdi
 async function start(){
  const {state,saveCreds}=await useMultiFileAuthState(authDir);if(!state.creds.registered&&!numero)numero=await askNumber();
  const {version}=await fetchLatestBaileysVersion();
- const sock=makeWASocket({version,auth:{creds:state.creds,keys:makeCacheableSignalKeyStore(state.keys,pino({level:'silent'}))},logger:pino({level:'silent'}),browser:['Ubuntu','Chrome','20.0.04'],markOnlineOnConnect:false,syncFullHistory:false});
+ const sock=makeWASocket({version,auth:state,logger:pino({level:'silent'}),browser:['Ubuntu','Chrome','20.0.04'],markOnlineOnConnect:false,syncFullHistory:false});
  sock.ev.on('creds.update',saveCreds);
  sock.ev.on('connection.update',async({connection,lastDisconnect})=>{
   if(connection==='open'){reconnecting=false;console.log('🐉 Dragões Negros conectado!');}
