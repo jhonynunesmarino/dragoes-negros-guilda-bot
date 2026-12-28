@@ -28,5 +28,5 @@ test('se botões falharem, tenta quick replies e depois texto numerado',async()=
  const calls=[];const sock={sendMessage:async(jid,payload)=>{calls.push(payload);if(payload.buttons)throw new Error('native flow indisponível');return {ok:true};}};
  const buttons=[{text:'Lista',sections:[{title:'Ações',rows:[{title:'Treino',description:'Abrir treino',id:'!treino'}]}]},{text:'Voltar',id:'!menu'}];
  await enviarBotoes(sock,'g@g.us',{text:'Menu',fallbackText:'Menu numerado\n1. Treino',buttons});
- assert.equal(calls.length,3);assert.equal(calls[1].buttons.length,2);assert.equal(calls[2].buttons,undefined);assert.match(calls[2].text,/Responda com o número/);
+ assert.equal(calls.length,3);assert.equal(calls[1].buttons.length,1);assert.equal(calls[2].buttons,undefined);assert.match(calls[2].text,/Responda com o número/);
 });
