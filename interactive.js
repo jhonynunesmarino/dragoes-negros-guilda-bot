@@ -31,7 +31,7 @@ export async function enviarBotoes(sock,jid,{text,footer='Dragões Negros',butto
  let error;
  for(const attempt of attempts){try{return await attempt();}catch(e){error=e;}}
  const options=opcoesNumeradas(normalized);
- const generated=[String(text||'').trim(),...options.map((o,i)=>`${i+1}. ${o.title} → ${o.id}`),'Responda com o número da opção.'].filter(Boolean).join('\\n');
+ const generated=[String(text||'').trim(),...options.map((o,i)=>`${i+1}. ${o.title} → ${o.id}`),'Responda com o número da opção.'].filter(Boolean).join(String.fromCharCode(10));
  const fallback=String(fallbackText||'').trim()||generated;
  return sock.sendMessage(jid,{text:fallback,mentions},safeQuote?{quoted:safeQuote}:{});
 
