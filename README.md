@@ -17,7 +17,7 @@ Substitua qualquer `!` por `#` nos exemplos acima: ambos funcionam.
 
 ### Menu compatível com WhatsApp real
 
-`!menu` ou `#menu` envia sempre texto numerado, sem depender de botão/lista interativa. Responda `1` a `6` para abrir uma categoria; no submenu, responda com o número da ação. A seleção é isolada por usuário e grupo e expira em 2 minutos. Número inválido, menu ausente ou expirado recebe orientação. Os menus mostram os dois prefixos nos comandos. Comandos diretos continuam funcionando.
+`!menu` ou `#menu` envia botões nativos do WhatsApp usando o fork `@itsliaaa/baileys` (o mesmo usado pelo Tiger Bot). O menu principal abre uma lista com as seis categorias; cada submenu oferece lista de comandos, resposta rápida para voltar e, na área ADM, paginação para exibir os 20 comandos sem ultrapassar o limite de 10 linhas por lista. Os IDs dos botões são comandos completos com o prefixo configurado: o clique executa diretamente o comando, sem depender de estado temporário no servidor.\n\nO envio é resiliente: tenta com citação, repete sem citação, tenta somente respostas rápidas e, se o WhatsApp/fork rejeitar os botões, envia o menu numerado anterior. Nesse fallback, responda `1` a `6` e depois o número da ação. A seleção numérica é isolada por usuário e grupo e expira em 2 minutos. Comandos diretos continuam funcionando.
 
 ### Prefixos configuráveis
 
@@ -56,7 +56,7 @@ npm test
 npm start
 ```
 
-`npm install` instala/atualiza as dependências do projeto. Se o `git pull` apontar alterações locais, faça backup antes de resolver conflitos.
+`npm install` instala/atualiza as dependências, incluindo o fork `@itsliaaa/baileys`. A sessão existente em `sessao/` é mantida; não a apague. Em condições normais não é necessário parear novamente. Só faça novo pareamento se o WhatsApp encerrar a sessão (`loggedOut`), apagando a pasta `sessao/` apenas nesse caso. Se o `git pull` apontar alterações locais, faça backup antes de resolver conflitos.
 
 ## Consulta Free Fire — funciona sem chave
 

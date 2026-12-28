@@ -24,3 +24,14 @@ test('o mesmo comando direto funciona com ! e #',async()=>{for(const prefix of [
 test('menu funciona com # e seus submenus exibem os dois prefixos',async()=>{const x=setup();await x.run(x.sock,msg('#menu'));assert.ok(x.sent[0][1].text.includes('!/#menu'));await x.run(x.sock,msg('1'));assert.ok(x.sent.at(-1)[1].text.includes('!/#reg UID NICK'));});
 test('texto sem prefixo não dispara comando; seleção numérica continua aceita',async()=>{const x=setup();await x.run(x.sock,msg('treino'));assert.equal(x.sent.length,0);await x.run(x.sock,msg('!menu'));await x.run(x.sock,msg('2'));await x.run(x.sock,msg('treino'));assert.equal(x.sent.length,2);await x.run(x.sock,msg('1'));assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);});
 test('BOT_PREFIXES customizado restringe comandos aos prefixos configurados',async()=>{const x=setup(true,{prefixes:['#']});await x.run(x.sock,msg('!treino'));assert.equal(x.sent.length,0);await x.run(x.sock,msg('#treino'));assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);});
+
+const clickMessages=[
+ ['native flow',{interactiveResponseMessage:{nativeFlowResponseMessage:{paramsJson:JSON.stringify({id:'!treino'})}}}],
+ ['buttons response',{buttonsResponseMessage:{selectedButtonId:'#treino'}}],
+ ['template reply',{templateButtonReplyMessage:{selectedId:'!treino'}}],
+ ['list reply',{listResponseMessage:{singleSelectReply:{selectedRowId:'#treino'}}}]
+];
+for(const [name,message] of clickMessages)test('clique '+name+' executa o comando selecionado',async()=>{
+ const x=setup();await x.run(x.sock,{key:{remoteJid:'g@g.us',participant:'111@s.whatsapp.net'},message});
+ assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);
+});
