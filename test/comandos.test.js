@@ -19,3 +19,8 @@ test('reg e perfil consultam UID cadastrado na API',async()=>{let lookedUp='';co
 test('consulta usa resposta mockada',async()=>{const x=setup();await x.run(x.sock,msg('!consultar 123456'));assert.match(x.sent.at(-1)[1].text,/Teste/);});
 test('membro comum não altera treino',async()=>{const x=setup(false);await x.run(x.sock,msg('!settreino hoje'));assert.match(x.sent.at(-1)[1].text,/Só ADM/);});
 test('presença e fila X1',async()=>{const x=setup();await x.run(x.sock,msg('!vou'));assert.equal(grupo('g@g.us').presenca.length,1);await x.run(x.sock,msg('!fila'));assert.equal(grupo('g@g.us').filaX1.length,1);});
+
+test('o mesmo comando direto funciona com ! e #',async()=>{for(const prefix of ['!','#']){const x=setup();await x.run(x.sock,msg(prefix+'treino'));assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);}});
+test('menu funciona com # e seus submenus exibem os dois prefixos',async()=>{const x=setup();await x.run(x.sock,msg('#menu'));assert.match(x.sent[0][1].text,/!\/#menu/);await x.run(x.sock,msg('1'));assert.match(x.sent.at(-1)[1].text,/!\/#reg UID NICK/);});
+test('texto sem prefixo não dispara comando; seleção numérica continua aceita',async()=>{const x=setup();await x.run(x.sock,msg('treino'));assert.equal(x.sent.length,0);await x.run(x.sock,msg('!menu'));await x.run(x.sock,msg('2'));await x.run(x.sock,msg('treino'));assert.equal(x.sent.length,2);await x.run(x.sock,msg('1'));assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);});
+test('BOT_PREFIXES customizado restringe comandos aos prefixos configurados',async()=>{const x=setup(true,{prefixes:['#']});await x.run(x.sock,msg('!treino'));assert.equal(x.sent.length,0);await x.run(x.sock,msg('#treino'));assert.match(x.sent.at(-1)[1].text,/Nenhum treino marcado/);});
