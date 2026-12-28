@@ -1,0 +1,6 @@
+node_modules/
+sessao/
+dados.json
+dados.tmp
+.env
+*.log
