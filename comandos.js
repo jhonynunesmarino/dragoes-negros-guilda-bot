@@ -1,0 +1,83 @@
+import {grupo,salvar} from './db.js';
+import {menuInterativo,menuTexto,extrairSelecao} from './menus.js';
+import {criarConsultor,formatarPerfilFF} from './consulta.js';
+const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
+const ADM=['settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
+const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
+const num=x=>String(x||'').split('@')[0].split(':')[0], tag=x=>'@'+num(x);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+function textOf(m){return extrairSelecao(m)||m.message?.ephemeralMessage?.message?.conversation||m.message?.conversation||m.message?.extendedTextMessage?.text||m.message?.imageMessage?.caption||'';}
+function find(meta,...ids){const ns=ids.filter(Boolean).map(num);return meta.participants.find(p=>[p.id,p.lid,p.phoneNumber].filter(Boolean).some(x=>ns.includes(num(x))));}
+export function criarTratador({consultar=criarConsultor(),cooldownMs=1200}={}){
+ const last=new Map();
+ return async(sock,m)=>{
+  const chat=m.key?.remoteJid,txt=textOf(m).trim();if(!chat||!txt)return;
+  const send=(text,mentions=[])=>sock.sendMessage(chat,{text,mentions},{quoted:m});
+  const menu=async(type)=>{try{return await sock.sendMessage(chat,menuInterativo(type),{quoted:m});}catch{return send(menuTexto(type));}};
+  if(!chat.endsWith('@g.us')){if(txt==='!ping')await send('🏓 Online!');else if(txt==='!menu')await send('Adicione-me ao grupo da guilda e digite !menu.');return;}
+  const g=grupo(chat),isCmd=txt.startsWith('!');if(!isCmd&&!(g.antilink&&LINK.test(txt)))return;
+  const meta=await sock.groupMetadata(chat),author=m.key.fromMe?sock.user.id:m.key.participant;
+  const p=find(meta,author,m.key.participantAlt),me=find(meta,sock.user.id,sock.user.lid),authorId=p?.id||author;
+  const isAdm=m.key.fromMe||!!p?.admin,botAdm=!!me?.admin;
+  async function warn(id){const k=num(id);g.avisos[k]=(g.avisos[k]||0)+1;const n=g.avisos[k];if(n>=MAX&&botAdm){await sock.groupParticipantsUpdate(chat,[id],'remove');delete g.avisos[k];salvar();return send('🚫 '+tag(id)+' removido após 3 advertências.',[id]);}salvar();return send('⚠️ '+tag(id)+' advertência '+n+'/'+MAX,[id]);}
+  if(g.antilink&&!isAdm&&LINK.test(txt)){if(!botAdm)return;await sock.sendMessage(chat,{delete:m.key});return warn(authorId);}
+  if(!isCmd)return;
+  const [raw,...args]=txt.slice(1).split(/\s+/),cmd=raw.toLowerCase(),rest=txt.slice(raw.length+1).trim();
+  const ctx=m.message?.extendedTextMessage?.contextInfo||m.message?.ephemeralMessage?.message?.extendedTextMessage?.contextInfo;
+  const mentions=ctx?.mentionedJid||[],target=find(meta,mentions[0])?.id;
+  const command=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
+  const key=chat+':'+num(authorId),now=Date.now(),prev=last.get(key)||0;
+  if(cooldownMs&&now-prev<cooldownMs&&command!=='ping')return send('⏳ Aguarde um instante antes de outro comando.');
+  last.set(key,now);
+  if(ADM.includes(command)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
+  if(BOTADM.includes(command)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
+  if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(command)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
+  if(['ban','rebaixar','adv'].includes(command)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
+  switch(command){
+   case 'menu':return menu('principal');
+   case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[command]);
+   case 'ping':return send('🏓 Dragões Negros online!');
+   case 'reg':{const [uid,...nick]=args;if(!/^\d{5,15}$/.test(uid||'')||!nick.length)return send('Use !reg UID NICK');g.jogadores[num(authorId)]={jid:authorId,id:uid,nick:nick.join(' ').slice(0,30)};salvar();return send('✅ Cadastro salvo!');}
+   case 'perfil':{const j=g.jogadores[num(authorId)];if(!j)return send('Sem cadastro. Use !reg UID NICK');return send('🎮 *'+j.nick+'*\n🆔 '+j.id+'\n⭐ '+(g.pontos[num(authorId)]?.total||0)+' pontos\n⚠️ '+(g.avisos[num(authorId)]||0)+'/'+MAX+' advertências');}
+   case 'consultar':{const uid=args[0]||g.jogadores[num(authorId)]?.id;if(!uid)return send('Use !consultar UID ou cadastre-se com !reg.');const r=await consultar(uid,num(authorId));return send(r.ok?formatarPerfilFF(r.data):'⚠️ '+r.error);}
+   case 'membros':{const a=Object.values(g.jogadores);return send(a.length?'👥 *MEMBROS*\n'+a.map((x,i)=>(i+1)+'. '+x.nick+' — '+x.id).join('\n'):'Ninguém cadastrado.');}
+   case 'sala':return send(g.sala?'🔑 *SALA*\nID: '+g.sala.id+'\nSenha: '+g.sala.senha:'Nenhuma sala aberta.');
+   case 'setsala':if(args.length<2)return send('Use !setsala ID SENHA');g.sala={id:args[0],senha:args[1]};salvar();return send('🔥 Sala aberta. ID '+args[0]+' / Senha '+args[1]);
+   case 'fimsala':g.sala=null;salvar();return send('Sala encerrada.');
+   case 'x1':g.desafios??=[];g.desafios.push({de:authorId,para:target,status:'pendente',at:Date.now()});salvar();return send('⚔️ '+tag(authorId)+' desafiou '+tag(target)+' para X1!',[authorId,target]);
+   case 'fila':g.filaX1??=[];if(g.filaX1.includes(num(authorId)))g.filaX1=g.filaX1.filter(x=>x!==num(authorId));else g.filaX1.push(num(authorId));salvar();return send('⚔️ *FILA X1*\n'+(g.filaX1.map((x,i)=>(i+1)+'. @'+x).join('\n')||'Vazia.'),g.filaX1.map(x=>g.jogadores[x]?.jid).filter(Boolean));
+   case 'rankingx1':{const a=Object.values(g.x1Stats||{}).sort((x,y)=>y.v-a.v);return send(a.length?'⚔️ *RANKING X1*\n'+a.map((x,i)=>(i+1)+'. '+tag(x.jid)+' — '+x.v+'V/'+x.d+'D').join('\n'):'Ranking vazio.');}
+   case 'pontosadm':{const n=Number(args.at(-1));if(!Number.isInteger(n))return send('Use !pontos @pessoa 10');const r=g.pontos[num(target)]??={jid:target,total:0};r.total+=n;salvar();return send('⭐ '+tag(target)+' agora tem '+r.total+' pontos.',[target]);}
+   case 'pontos':return send('⭐ Você tem '+(g.pontos[num(authorId)]?.total||0)+' pontos.');
+   case 'ranking':{const a=Object.values(g.pontos).sort((x,y)=>y.total-x.total).slice(0,10);return send(a.length?'🏆 *RANKING*\n'+a.map((x,i)=>(i+1)+'. '+tag(x.jid)+' — '+x.total).join('\n'):'Ranking vazio.');}
+   case 'honras':return send('🏅 *HONRAS*\n'+Object.entries(g.honras||{}).map(([k,v])=>k+': '+v).join('\n')||'Nenhuma honra.');
+   case 'sethonra':{const [n,...v]=args;if(!n||!v.length)return send('Use !sethonra nome descrição');g.honras[n]=v.join(' ');salvar();return send('🏅 Honra salva.');}
+   case 'metas':return send('🎯 *METAS*\n'+(g.metas||[]).join('\n')||'Nenhuma meta.');
+   case 'setmeta':if(!rest)return send('Use !setmeta texto');g.metas??=[];g.metas.push(rest);salvar();return send('🎯 Meta adicionada.');
+   case 'settreino':if(!rest)return send('Use !settreino texto');g.treino=rest;g.presenca=[];salvar();return send('📅 Treino: '+rest,meta.participants.map(x=>x.id));
+   case 'treino':return send(g.treino||'Nenhum treino marcado.');
+   case 'vou':if(!g.presenca.includes(authorId))g.presenca.push(authorId);salvar();return send('✅ Presença confirmada ('+g.presenca.length+').');
+   case 'naovou':g.presenca=g.presenca.filter(x=>x!==authorId);salvar();return send('Presença removida.');
+   case 'lista':return send(g.presenca.map(tag).join('\n')||'Ninguém confirmou.',g.presenca);
+   case 'squad':if(g.presenca.length<2)return send('Precisa de pelo menos 2 confirmados.');{const a=shuffle(g.presenca);return send('🎲 *SQUADS*\n'+a.map((x,i)=>'Squad '+(Math.floor(i/4)+1)+': '+tag(x)).join('\n'),a);}
+   case 'regras':return send('📜 *REGRAS*\n'+g.regras);
+   case 'recrutar':return send(g.recrutamento);
+   case 'fig':return send(g.fig);
+   case 'marcar':return send('📢 '+(rest||'Atenção, guilda!'),meta.participants.map(x=>x.id));
+   case 'sorteio':{const a=meta.participants.filter(x=>x.id!==me?.id);if(!a.length)return send('Sem participantes.');const winner=a[Math.floor(Math.random()*a.length)].id;return send('🎁 '+(rest||'Sorteio')+'\nGanhador: '+tag(winner),[winner]);}
+   case 'adv':return warn(target);
+   case 'tiraradv':delete g.avisos[num(target)];salvar();return send('Advertências zeradas.');
+   case 'ban':await sock.groupParticipantsUpdate(chat,[target],'remove');return send('🚫 Removido.');
+   case 'promover':await sock.groupParticipantsUpdate(chat,[target],'promote');return send('🛡️ Promovido.');
+   case 'rebaixar':await sock.groupParticipantsUpdate(chat,[target],'demote');return send('Rebaixado.');
+   case 'abrir':await sock.groupSettingUpdate(chat,'not_announcement');return send('🔓 Grupo aberto.');
+   case 'fechar':await sock.groupSettingUpdate(chat,'announcement');return send('🔒 Grupo fechado.');
+   case 'link':return send('https://chat.whatsapp.com/'+await sock.groupInviteCode(chat));
+   case 'antilink':case 'bemvindo':if(!['on','off'].includes(args[0]))return send('Use !'+cmd+' on/off');g[cmd]=args[0]==='on';salvar();return send(cmd+': '+args[0]);
+   case 'setregras':case 'setrecrutar':if(!rest)return send('Informe o texto.');g[cmd==='setregras'?'regras':'recrutamento']=rest;salvar();return send('Texto atualizado.');
+   case 'resultado':if(!mentions[1])return send('Use !resultado @vencedor @perdedor');{const loser=find(meta,mentions[1])?.id;if(!loser)return send('Perdedor não encontrado.');g.x1Stats??={};for(const [id,win] of [[target,true],[loser,false]]){const s=g.x1Stats[num(id)]??={jid:id,v:0,d:0};s[win?'v':'d']++;}salvar();return send('🏁 Resultado X1 registrado.');}
+  }
+ };
+}
+export const tratar=criarTratador();
+export async function entrada(sock,{id,participants,action}){const g=grupo(id);if(action!=='add'||!g.bemvindo)return;for(const p of participants){const jid=typeof p==='string'?p:p.id;await sock.sendMessage(id,{text:'🐉 Bem-vindo à Dragões Negros, @'+num(jid)+'! Leia !regras, cadastre-se com !reg UID NICK e veja !menu.',mentions:[jid]});}}
