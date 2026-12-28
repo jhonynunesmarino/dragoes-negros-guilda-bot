@@ -11,7 +11,7 @@ Bot WhatsApp dedicado exclusivamente à guilda Dragões Negros. Projeto independ
 - **Grupo:** `!regras`, `!recrutar`, `!ping`, `!fig`.
 - **ADM:** `!setsala ID SENHA`, `!fimsala`, `!pontos @pessoa VALOR`, `!marcar texto`, `!sorteio prêmio`, `!adv @pessoa`, `!tiraradv @pessoa`, `!ban @pessoa`, `!promover @pessoa`, `!rebaixar @pessoa`, `!abrir`, `!fechar`, `!link`, `!antilink on/off`, `!bemvindo on/off`, `!setregras texto`, `!setrecrutar texto`, `!sethonra nome descrição`, `!setmeta texto`.
 
-Menus principal e por categoria usam listas interativas; em clientes incompatíveis, os comandos em texto continuam disponíveis. Permissões usam a metadata real do grupo.
+**Menu compatível com WhatsApp real:** `!menu` envia sempre texto numerado (sem depender de botão/lista interativa). Responda `1` a `6` para abrir a categoria; no submenu, responda com o número da ação. A seleção fica vinculada ao usuário e ao grupo e expira em 2 minutos. Número inválido, seleção sem menu ou menu expirado recebe orientação para usar `!menu`. Comandos diretos (`!treino`, `!vou`, `!consultar UID` etc.) continuam funcionando. Permissões usam a metadata real do grupo; ações administrativas continuam protegidas.
 
 ## Instalação no Termux
 
@@ -29,7 +29,7 @@ npm start
 
 Configure `NUMERO` com DDI + DDD + telefone (55...) ou deixe vazio para informar no terminal. Pareie em WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone. Adicione o bot ao grupo e conceda ADM para ações administrativas. Não compartilhe `.env`, `sessao/` ou `dados.json`.
 
-## Consulta Free Fire — funciona sem chave
+### Atualizar uma instalação existente no Termux\n\nDentro da pasta do projeto, execute:\n\n```sh\ngit pull origin main\nnpm install\nnpm test\nnpm start\n```\n\n`npm install` instala/atualiza as dependências do projeto. Se o `git pull` apontar alterações locais, faça backup antes de resolver conflitos.\n\n## Consulta Free Fire — funciona sem chave
 
 Por padrão, `!consultar UID` usa a API pública gratuita AuraFFX:
 `GET https://auraffxserverinfocheckerapi.onrender.com/api/player?uid=UID`.
