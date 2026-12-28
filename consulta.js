@@ -6,20 +6,20 @@ function normalize(raw){
  const root=unwrap(raw)||{},a=root.all_fields||root.basicInfo||root.player||root.profile||root;
  const guild=root.guild||root.clan||root.clanBasicInfo||a.guild||a.clan||{};
  const social=root.social||root.socialInfo||a.social||a.socialInfo||{};
- const val=(...xs)=>pick(...xs);
+ const get=(...keys)=>pick(a,...keys)??pick(root,...keys);
  return {
-  nickname:val(a,root,'nickname','nick','player_name','name')??val(a,root,'nickname','nick','player_name','name'),
-  uid:pick(a,'uid','account_id','accountId','player_id','id')??pick(root,'uid','account_id','accountId','player_id','id'),
-  level:pick(a,'level','account_level','player_level')??pick(root,'level','account_level','player_level'),
-  likes:pick(a,'likes','liked','like_count')??pick(root,'likes','liked','like_count'),
-  brRank:pick(a,'br_rank','brRank','rank','rank_name','br_rank_name')??pick(root,'br_rank','brRank','rank','rank_name','br_rank_name'),
-  brPoints:pick(a,'br_rank_point','br_rank_points','rank_point','rank_points','br_points')??pick(root,'br_rank_point','br_rank_points','rank_point','rank_points','br_points'),
-  csRank:pick(a,'cs_rank','csRank','cs_rank_name','cs_rank_level')??pick(root,'cs_rank','csRank','cs_rank_name','cs_rank_level'),
-  csPoints:pick(a,'cs_rank_point','cs_rank_points','cs_points')??pick(root,'cs_rank_point','cs_rank_points','cs_points'),
-  guild:pick(guild,'clanName','guild_name','guildName','name')??pick(a,'guild','guild_name','clan_name')??pick(root,'guild','guild_name','clan_name'),
-  bio:pick(social,'signature','bio','description')??pick(a,'bio','signature','description')??pick(root,'bio','signature','description'),
-  region:pick(a,'region','country','server')??pick(root,'region','country','server'),
-  pet:pick(a,'pet','pet_name')??pick(root,'pet','pet_name')
+  nickname:get('nickname','nick','player_name','name'),
+  uid:get('uid','account_id','accountId','player_id','id'),
+  level:get('level','account_level','player_level'),
+  likes:get('likes','liked','like_count'),
+  brRank:get('br_rank','brRank','rank','rank_name','br_rank_name'),
+  brPoints:get('br_rank_point','br_rank_points','rank_point','rank_points','br_points'),
+  csRank:get('cs_rank','csRank','cs_rank_name','cs_rank_level'),
+  csPoints:get('cs_rank_point','cs_rank_points','cs_points'),
+  guild:pick(guild,'clanName','guild_name','guildName','name')??get('guild','guild_name','clan_name'),
+  bio:pick(social,'signature','bio','description')??get('bio','signature','description'),
+  region:get('region','country','server'),
+  pet:get('pet','pet_name')
  };
 }
 function present(v){return v===undefined||v===null||v===''?'—':String(v);}
