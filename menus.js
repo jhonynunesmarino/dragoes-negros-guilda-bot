@@ -15,7 +15,7 @@ export function menuTexto(type='principal',prefixes=['!','#']){
  const rows=menuOpcoes(type),label=prefixes.join('/');
  return '🐉 *DRAGÕES NEGROS — '+(titulos[type]||titulos.principal)+'*\n━━━━━━━━━━━━━━━━━━\n'+rows.map((x,i)=>(i+1)+'. *'+x[1].replace(/!(?=[a-z])/g,label)+'* — '+x[2].replace(/!(?=[a-z])/g,label)).join('\n')+'\n━━━━━━━━━━━━━━━━━━\nResponda somente com o *número* da opção.\nDigite '+label+'menu para voltar à central.';
 }
-export function menuInterativo(type='principal'){
+export function menuInterativo(type='principal',prefixes=['!','#']){
  const rows=menuOpcoes(type).map(([id,label,description])=>({header:'',title:label,description,id:'!'+id}));
  const buttons=[{text:'📋 Abrir menus',sections:[{title:titulos[type]||titulos.principal,rows}]}];
  if(type!=='principal')buttons.push({text:'⬅️ Voltar',id:'!menu'});
