@@ -1,0 +1,10 @@
+{
+  "name":"dragoes-negros-guilda-bot",
+  "version":"1.1.0",
+  "private":true,
+  "type":"module",
+  "main":"index.js",
+  "scripts":{"start":"node --env-file=.env index.js","test":"node --test","check":"node --check index.js && node --check comandos.js && node --check consulta.js && node --check menus.js"},
+  "engines":{"node":">=20"},
+  "dependencies":{"@whiskeysockets/baileys":"7.3.1","pino":"^9.6.0"}
+}
