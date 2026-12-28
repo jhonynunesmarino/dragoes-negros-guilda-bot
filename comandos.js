@@ -2,7 +2,7 @@ import {grupo,salvar} from './db.js';
 import {menuTexto,menuOpcoes,extrairSelecao} from './menus.js';
 import {criarConsultor,formatarPerfilFF} from './consulta.js';
 const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
-const parsePrefixes=value=>[...new Set(String(value??'!,#').split(',').map(x=>x.trim()).filter(x=>x&&!/\s/.test(x)))];
+const parsePrefixes=value=>[...new Set(String(value==null||String(value).trim()===''?'!,#':value).split(',').map(x=>x.trim()).filter(x=>x&&!/\s/.test(x)))];
 const parseCommand=(text,prefixes)=>{const prefix=prefixes.find(x=>text.startsWith(x));if(!prefix)return null;const body=text.slice(prefix.length).trim();return body?{prefix,body}:null;};
 const ADM=['pontosadm','settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
 const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
@@ -47,10 +47,10 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTt
   if(ADM.includes(commandName)&&!isAdm)return send('❌ Só ADM pode usar esse comando.');
   if(BOTADM.includes(commandName)&&!botAdm)return send('❌ Preciso ser ADM do grupo.');
   if(['ban','promover','rebaixar','adv','tiraradv','x1','pontosadm'].includes(commandName)&&!target)return send('Marque a pessoa ou responda à mensagem dela.');
-  if(['ban','rebaixar','adv'].includes(command)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
+  if(['ban','rebaixar','adv'].includes(commandName)&&(!find(meta,mentions[0])||find(meta,mentions[0])===me||find(meta,mentions[0]).admin==='superadmin'))return send('❌ Ação não permitida contra o bot ou dono do grupo.');
   switch(commandName){
    case 'menu':return menu('principal');
-   case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[command]);
+   case 'ffmenu':case 'treinomenu':case 'x1menu':case 'rankingmenu':case 'grupomenu':case 'admmenu':return menu(({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[commandName]);
    case 'ping':return send('🏓 Dragões Negros online!');
    case 'reg':{const [uid,...nick]=args;if(!/^\d{5,15}$/.test(uid||'')||!nick.length)return send('Use !reg UID NICK');g.jogadores[num(authorId)]={jid:authorId,id:uid,nick:nick.join(' ').slice(0,30)};salvar();return send('✅ Cadastro salvo!');}
    case 'perfil':{const who=target||authorId,j=g.jogadores[num(who)];if(!j)return send('Sem cadastro. Use !reg UID NICK');await send('🔎 Consultando perfil Free Fire de '+j.nick+'...');const r=await consultar(j.id,num(authorId));if(!r.ok)return send('⚠️ '+r.error);return send(formatarPerfilFF(r.data)+'\n\n⭐ Pontos da guilda: '+(g.pontos[num(who)]?.total||0)+'\n⚠️ Advertências: '+(g.avisos[num(who)]||0)+'/'+MAX);}
