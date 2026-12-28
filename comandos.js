@@ -24,7 +24,7 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTt
   const p=find(meta,author,m.key.participantAlt),me=find(meta,sock.user.id,sock.user.lid),authorId=p?.id||author;
   const isAdm=m.key.fromMe||!!p?.admin,botAdm=!!me?.admin;
   const menuKey=chat+':'+num(authorId);
-  const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});const ui=menuInterativo(type);return enviarBotoes(sock,chat,{...ui,quoted:m,fallbackText:menuTexto(type,prefixes)});};
+  const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});const ui=menuInterativo(type,prefixes);return enviarBotoes(sock,chat,{...ui,quoted:m,fallbackText:menuTexto(type,prefixes)});};
   async function warn(id){const k=num(id);g.avisos[k]=(g.avisos[k]||0)+1;const n=g.avisos[k];if(n>=MAX&&botAdm){await sock.groupParticipantsUpdate(chat,[id],'remove');delete g.avisos[k];salvar();return send('🚫 '+tag(id)+' removido após 3 advertências.',[id]);}salvar();return send('⚠️ '+tag(id)+' advertência '+n+'/'+MAX,[id]);}
   if(g.antilink&&!isAdm&&LINK.test(txt)){if(!botAdm)return;await sock.sendMessage(chat,{delete:m.key});return warn(authorId);}
   let parsedCommand=initialCommand,fromMenu=false;
