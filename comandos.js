@@ -2,27 +2,31 @@ import {grupo,salvar} from './db.js';
 import {menuTexto,menuOpcoes,extrairSelecao} from './menus.js';
 import {criarConsultor,formatarPerfilFF} from './consulta.js';
 const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
+const parsePrefixes=value=>[...new Set(String(value??'!,#').split(',').map(x=>x.trim()).filter(x=>x&&!/\\s/.test(x)))];
+const parseCommand=(text,prefixes)=>{const prefix=prefixes.find(x=>text.startsWith(x));if(!prefix)return null;const body=text.slice(prefix.length).trim();return body?{prefix,body}:null;};
 const ADM=['pontosadm','settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
 const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
 const num=x=>String(x||'').split('@')[0].split(':')[0], tag=x=>'@'+num(x);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 function textOf(m){return extrairSelecao(m)||m.message?.ephemeralMessage?.message?.conversation||m.message?.conversation||m.message?.extendedTextMessage?.text||m.message?.imageMessage?.caption||'';}
 function find(meta,...ids){const ns=ids.filter(Boolean).map(num);return meta.participants.find(p=>[p.id,p.lid,p.phoneNumber].filter(Boolean).some(x=>ns.includes(num(x))));}
-export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTtlMs=120000,now=()=>Date.now()}={}){
+export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTtlMs=120000,now=()=>Date.now(),prefixes=parsePrefixes(process.env.BOT_PREFIXES)}={}){
  const last=new Map(),pendingMenus=new Map();
  return async(sock,m)=>{
   const chat=m.key?.remoteJid,txt=textOf(m).trim();if(!chat||!txt)return;
-  const send=(text,mentions=[])=>sock.sendMessage(chat,{text,mentions},{quoted:m});
-  if(!chat.endsWith('@g.us')){if(txt==='!ping')await send('🏓 Online!');else if(txt==='!menu')await send('Adicione-me ao grupo da guilda e digite !menu.');return;}
-  const g=grupo(chat),isCmd=txt.startsWith('!');if(!isCmd&&!(g.antilink&&LINK.test(txt))&&!/^\d+$/.test(txt))return;
+  const prefixLabel=prefixes.join('/');
+  const send=(text,mentions=[])=>sock.sendMessage(chat,{text:typeof text==='string'?text.replace(/!(?=[a-z])/g,prefixLabel):text,mentions},{quoted:m});
+  const initialCommand=parseCommand(txt,prefixes);
+  if(!chat.endsWith('@g.us')){if(initialCommand?.body==='ping')await send('🏓 Online!');else if(initialCommand?.body==='menu')await send('Adicione-me ao grupo da guilda e digite '+prefixLabel+'menu.');return;}
+  const g=grupo(chat),isCmd=!!initialCommand;if(!isCmd&&!(g.antilink&&LINK.test(txt))&&!/^\d+$/.test(txt))return;
   const meta=await sock.groupMetadata(chat),author=m.key.fromMe?sock.user.id:m.key.participant;
   const p=find(meta,author,m.key.participantAlt),me=find(meta,sock.user.id,sock.user.lid),authorId=p?.id||author;
   const isAdm=m.key.fromMe||!!p?.admin,botAdm=!!me?.admin;
   const menuKey=chat+':'+num(authorId);
-  const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});return send(menuTexto(type));};
+  const menu=async(type)=>{pendingMenus.set(menuKey,{type,expiresAt:now()+menuTtlMs});return send(menuTexto(type,prefixes));};
   async function warn(id){const k=num(id);g.avisos[k]=(g.avisos[k]||0)+1;const n=g.avisos[k];if(n>=MAX&&botAdm){await sock.groupParticipantsUpdate(chat,[id],'remove');delete g.avisos[k];salvar();return send('🚫 '+tag(id)+' removido após 3 advertências.',[id]);}salvar();return send('⚠️ '+tag(id)+' advertência '+n+'/'+MAX,[id]);}
   if(g.antilink&&!isAdm&&LINK.test(txt)){if(!botAdm)return;await sock.sendMessage(chat,{delete:m.key});return warn(authorId);}
-  let commandInput=txt,fromMenu=false;
+  let command=initialCommand,fromMenu=false;
   if(/^\d+$/.test(txt)){
    const pending=pendingMenus.get(menuKey);
    if(!pending)return send('ℹ️ Não há menu ativo para você. Digite !menu para abrir as opções.');
@@ -30,10 +34,10 @@ export function criarTratador({consultar=criarConsultor(),cooldownMs=1200,menuTt
    const option=menuOpcoes(pending.type)[Number(txt)-1];
    if(!option)return send('❌ Opção inválida. Responda com um dos números exibidos ou digite !menu.');
    if(pending.type==='principal'){const next=({ffmenu:'ff',treinomenu:'treino',x1menu:'x1',rankingmenu:'ranking',grupomenu:'grupo',admmenu:'adm'})[option[0]];return menu(next);}
-   pendingMenus.delete(menuKey);commandInput='!'+option[0];fromMenu=true;
+   pendingMenus.delete(menuKey);command={prefix:prefixes[0],body:option[0]};fromMenu=true;
   }
-  if(!commandInput.startsWith('!'))return;
-  const [raw,...args]=commandInput.slice(1).split(/\s+/),cmd=raw.toLowerCase(),rest=commandInput.slice(raw.length+1).trim();
+  if(!command)return;
+  const [raw,...args]=command.body.split(/\s+/),cmd=raw.toLowerCase(),rest=command.body.slice(raw.length).trim();
   const ctx=m.message?.extendedTextMessage?.contextInfo||m.message?.ephemeralMessage?.message?.extendedTextMessage?.contextInfo;
   const mentions=ctx?.mentionedJid||[],target=find(meta,mentions[0])?.id;
   const command=cmd==='pontos'&&args.length>=2?'pontosadm':cmd;
