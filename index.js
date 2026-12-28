@@ -10,11 +10,11 @@ async function start(){
  const {version}=await fetchLatestBaileysVersion();
  const sock=makeWASocket({version,auth:{creds:state.creds,keys:makeCacheableSignalKeyStore(state.keys,pino({level:'silent'}))},logger:pino({level:'silent'}),browser:['Ubuntu','Chrome','20.0.04'],markOnlineOnConnect:false,syncFullHistory:false});
  sock.ev.on('creds.update',saveCreds);
- if(!state.creds.registered){await new Promise(resolve=>setTimeout(resolve,3000));try{const code=await sock.requestPairingCode(numero);console.log('CÓDIGO: '+(code?.match(/.{1,4}/g)?.join('-')||code));}catch(e){console.error('Falha no pareamento:',e.message);}}
  sock.ev.on('connection.update',async({connection,lastDisconnect})=>{
   if(connection==='open'){reconnecting=false;console.log('🐉 Dragões Negros conectado!');}
   if(connection==='close'){const status=lastDisconnect?.error?.output?.statusCode;if(status===DisconnectReason.loggedOut){console.error('Sessão encerrada. Apague sessao/ e pareie novamente.');process.exit(1);}if(!reconnecting){reconnecting=true;setTimeout(()=>start().catch(e=>{reconnecting=false;console.error(e)}),3000);}}
  });
+ if(!state.creds.registered){await new Promise(resolve=>setTimeout(resolve,3000));try{const code=await sock.requestPairingCode(numero);console.log('CÓDIGO: '+(code?.match(/.{1,4}/g)?.join('-')||code));}catch(e){console.error('Falha no pareamento:',e.message);}}
  sock.ev.on('messages.upsert',async({messages,type})=>{if(type!=='notify')return;for(const m of messages){try{await tratar(sock,m)}catch(e){console.error('Erro no comando:',e.message)}}});
  sock.ev.on('group-participants.update',async ev=>{try{await entrada(sock,ev)}catch(e){console.error('Boas-vindas:',e.message)}});
 }
