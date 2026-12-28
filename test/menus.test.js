@@ -13,6 +13,6 @@ test('menu principal monta lista nativa com as seis categorias e no máximo trê
 });
 test('submenus têm lista de comandos e botão voltar; ADM é paginado',()=>{
  const ff=menuInterativo('ff');assert.equal(ff.buttons[0].sections[0].rows.length,5);assert.equal(ff.buttons.at(-1).id,'!menu');
- const adm=menuInterativo('adm');const adm2=menuInterativo('adm2');assert.equal(adm.buttons[0].sections[0].rows.length,10);assert.equal(adm2.buttons[0].sections[0].rows.length,10);assert.equal(adm.at(-1),undefined);
+ const adm=menuInterativo('adm');const adm2=menuInterativo('adm2');assert.equal(adm.buttons[0].sections[0].rows.length,10);assert.equal(adm2.buttons[0].sections[0].rows.length,10);assert.equal(adm.buttons.at(-1).id,'!admmenu2');assert.equal(adm2.buttons.at(-1).id,'!admmenu');
 });
 test('ids dos botões respeitam prefixo customizado',()=>{assert.equal(menuInterativo('ff',['#']).buttons[0].sections[0].rows[0].id,'#reg');});
