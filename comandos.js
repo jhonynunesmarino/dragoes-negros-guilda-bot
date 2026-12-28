@@ -2,7 +2,7 @@ import {grupo,salvar} from './db.js';
 import {menuInterativo,menuTexto,extrairSelecao} from './menus.js';
 import {criarConsultor,formatarPerfilFF} from './consulta.js';
 const MAX=3, LINK=/(https?:\/\/|www\.|chat\.whatsapp\.com\/|wa\.me\/)/i;
-const ADM=['settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
+const ADM=['pontosadm','settreino','setsala','fimsala','marcar','sorteio','adv','tiraradv','ban','promover','rebaixar','abrir','fechar','link','antilink','bemvindo','setregras','setrecrutar','sethonra','setmeta','resultado'];
 const BOTADM=['ban','promover','rebaixar','abrir','fechar','link'];
 const num=x=>String(x||'').split('@')[0].split(':')[0], tag=x=>'@'+num(x);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
